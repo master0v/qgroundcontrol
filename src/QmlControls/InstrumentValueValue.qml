@@ -26,7 +26,7 @@ ColumnLayout {
     /// The number and its unit are separate, and the number has a fixed width, so the unit stays in place.
     /// number2 and unit2 are a second value in the same place, sample is the widest number to expect.
     function valueParts() {
-        const parts = { number: qsTr("–"), unit: "", number2: "", unit2: "", sample: "0000.0" }
+        const parts = { number: qsTr("–"), unit: "", number2: "", unit2: "", sample: "0000.0", unitSample: "" }
         const fact = instrumentValueData.fact
         if (!fact) {
             return parts
@@ -36,13 +36,21 @@ ColumnLayout {
         parts.number = fact.enumOrValueString
         parts.unit = instrumentValueData.showUnits ? fact.units : ""
         if (factName === "ClimbRate" && known) {
-            // Vario in feet per minute, whatever the speed unit is
+            // Vario in feet per minute and m/s, whatever the speed unit is
             parts.number = (Math.round(fact.rawValue * 19.685) * 10).toFixed(0)
             parts.unit = instrumentValueData.showUnits ? "ft/min" : ""
+            parts.unitSample = "ft/min"
+            parts.number2 = (Math.round(fact.rawValue * 10) / 10 + 0).toFixed(1)
+            parts.unit2 = "m/s"
         } else if (factName.startsWith("Altitude") && fact.units === "ft" && known) {
             // Heights shown in feet get meters next to them: plans, fence and laser are in meters
             parts.number2 = fact.rawValue.toFixed(1)
             parts.unit2 = "m"
+            parts.unitSample = "ft/min" // under the second value of the vario
+        } else if (factName === "AirSpeed" && fact.units !== "m/s" && known) {
+            parts.number2 = fact.rawValue.toFixed(1)
+            parts.unit2 = "m/s"
+            parts.unitSample = "ft/min"
         } else if (factName.startsWith("Flight") && fact.units === "min") {
             parts.sample = "000"
         } else if (instrumentValueData.factGroupName === "Wind" && factName === "Speed") {
@@ -61,6 +69,12 @@ ColumnLayout {
         color:          _valueColor
     }
 
+    /// Units are as small as the labels, on the same line as the number
+    component UnitLabel: ValueLabel {
+        anchors.baseline:   numberLabel.baseline
+        font.pointSize:     ScreenTools.smallFontPointSize
+    }
+
     TextMetrics {
         id:             numberMetrics
         font:           numberLabel.font
@@ -71,6 +85,12 @@ ColumnLayout {
         id:             number2Metrics
         font:           numberLabel.font
         text:           instrumentValueData.factGroupName === "Wind" ? "000°" : "000.0"
+    }
+
+    TextMetrics {
+        id:             unitMetrics
+        font:           unitLabel.font
+        text:           _parts.unitSample
     }
 
     Row {
@@ -85,8 +105,10 @@ ColumnLayout {
             text:                   _parts.number
         }
 
-        ValueLabel {
+        UnitLabel {
+            id:                     unitLabel
             visible:                text !== ""
+            width:                  Math.max(implicitWidth, Math.ceil(unitMetrics.advanceWidth))
             text:                   _parts.unit
         }
 
@@ -97,7 +119,7 @@ ColumnLayout {
             text:                   _parts.number2
         }
 
-        ValueLabel {
+        UnitLabel {
             visible:                text !== ""
             text:                   _parts.unit2
         }
