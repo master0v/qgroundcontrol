@@ -130,6 +130,32 @@ RowLayout {
     }
 
     QGCButton {
+        objectName: "planToolbar_undoButton"
+        text: qsTr("Undo")
+        enabled: !_syncInProgress && _planMasterController.canUndo
+        onClicked: { toolbarButtonClicked(); _planMasterController.undo() }
+    }
+
+    QGCButton {
+        objectName: "planToolbar_redoButton"
+        text: qsTr("Redo")
+        enabled: !_syncInProgress && _planMasterController.canRedo
+        onClicked: { toolbarButtonClicked(); _planMasterController.redo() }
+    }
+
+    Shortcut {
+        sequences: [StandardKey.Undo]
+        enabled: root.visible && !_syncInProgress && _planMasterController.canUndo
+        onActivated: _planMasterController.undo()
+    }
+
+    Shortcut {
+        sequences: [StandardKey.Redo]
+        enabled: root.visible && !_syncInProgress && _planMasterController.canRedo
+        onActivated: _planMasterController.redo()
+    }
+
+    QGCButton {
         id: uploadButton
         objectName: "planToolbar_uploadButton"
         text: qsTr("Upload")

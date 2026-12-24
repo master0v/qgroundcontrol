@@ -259,7 +259,8 @@ void InstrumentValueData::_updateColor(void)
 
     int rangeIndex = -1;
 
-    if (_rangeType == ColorRange && _fact) {
+    // A missing value has no color: it is not a low value
+    if (_rangeType == ColorRange && _fact && !qIsNaN(_fact->rawValue().toDouble())) {
         rangeIndex = _currentRangeIndex(_fact->rawValue().toDouble());
     }
     if (rangeIndex != -1) {

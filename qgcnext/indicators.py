@@ -5,16 +5,16 @@ import os, re, subprocess, sys
 if subprocess.run(['pgrep', '-x', 'QGCNext'], capture_output=True).returncode == 0: sys.exit('close QGCNext first')
 F = os.path.expanduser('~/.config/qgroundcontrol.com/QGCNext.ini'); W, RED, AMBER, GREEN = '#ffffff', '#ff5a5a', '#ffb84d', '#5ee07a'
 PANELS = {   # settings group: columns of (fact group, fact, label, icon, limits, colors)
-    'TelemetryBarBottomLeft': [
-    [('Vehicle', 'AirSpeed', 'Airspeed', 'dashboard.svg', [3, 8, 9], [W, RED, AMBER, W]),       # under 3 it is on the ground; the stall is probably under 7.5
-     ('Vehicle', 'AltitudeRelative', 'Height', 'arrow-thin-up.svg'),
-     ('DistanceSensor', 'RotationPitch270', 'Laser', 'arrow-base-down.svg')]],
-    'TelemetryBarTopRight': [
-    [('Vehicle', 'ClimbRate', 'Vario', 'swap.svg', [-1.5, 0.3], [AMBER, W, GREEN]),              # with soaring on: movement of the air
-     ('Vehicle', 'ThrottlePct', 'Throttle', 'bolt.svg'),
-     ('Battery0', 'FlightLeft', 'Left', 'timer.svg', [1, 5], [RED, AMBER, W]),                   # minutes to 30% battery
-     ('Battery0', 'FlightReserve', 'Reserve', 'battery-low.svg', [2], [RED, W])]],               # minutes from 30% to 10%
     'TelemetryBarUserSettings': [
+    [('Vehicle', 'AirSpeed', 'Airspeed', 'dashboard.svg', [3, 8, 9], [W, RED, AMBER, W]),       # under 3 it is on the ground; the stall is probably under 7.5
+     ('Vehicle', 'ClimbRate', 'Vario', 'swap.svg', [-1.5, 0.3], [AMBER, W, GREEN]),              # with soaring on: movement of the air
+     ('Vehicle', 'AltitudeRelative', 'Height', 'arrow-thin-up.svg'),
+     ('DistanceSensor', 'RotationPitch270', 'Laser', 'arrow-base-down.svg'),
+     ('Vehicle', 'ThrottlePct', 'Throttle', 'bolt.svg')]],
+    'TelemetryBarTopRight': [
+    [('Battery0', 'FlightLeft', 'Left', 'timer.svg', [1, 5], [RED, AMBER, W]),                   # minutes to 30% battery
+     ('Battery0', 'FlightReserve', 'Reserve', 'battery-low.svg', [2], [RED, W])]],               # minutes from 30% to 10%
+    'TelemetryBarBottomLeft': [
     [('Vehicle', 'DistanceToHome', 'Home', 'home.svg'),
      ('Wind', 'Speed', 'Wind', 'cloud.svg'),
      ('Vehicle', 'FlightTime', 'Time', 'time.svg')]]}

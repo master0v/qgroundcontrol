@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QtCore/QByteArray>
+#include <QtCore/QList>
 #include <QtCore/QTimer>
 #include <QtCore/QObject>
 #include <QtQmlIntegration/QtQmlIntegration>
@@ -51,6 +52,8 @@ public:
 
     Q_PROPERTY(bool                flyView                    MEMBER _flyView)
     Q_PROPERTY(bool                autoSaveActive             READ   autoSaveActive             WRITE setAutoSaveActive             NOTIFY autoSaveActiveChanged)  ///< true: The user can edit the plan now, edits are saved as they are made
+    Q_PROPERTY(bool                canUndo                    READ   canUndo                                                        NOTIFY undoChanged)
+    Q_PROPERTY(bool                canRedo                    READ   canRedo                                                        NOTIFY undoChanged)
     Q_PROPERTY(Vehicle*            managerVehicle             READ   managerVehicle                                                 NOTIFY managerVehicleChanged)  ///< Either active vehicle or _controllerVehicle if no active vehicle
     Q_PROPERTY(bool                offline                    READ   offline                                                        NOTIFY offlineChanged)  ///< true: controller is not connected to an active vehicle
     Q_PROPERTY(bool                containsItems              READ   containsItems                                                  NOTIFY containsItemsChanged)  ///< true: Elemement is non-empty
@@ -90,6 +93,9 @@ public:
     /// Writes edits made in the Plan View to the plan's file, naming a new file if there is none.
     ///     @return true: no edits are left unsaved
     Q_INVOKABLE bool autoSave();
+    /// Steps back and forward through the edits made in the Plan View since the plan was opened or downloaded
+    Q_INVOKABLE void undo();
+    Q_INVOKABLE void redo();
     Q_INVOKABLE void saveToKml(const QString& filename);
 
     Q_INVOKABLE void removeAll(void);             ///< Removes all from controller only, sync required to remove from vehicle
@@ -120,6 +126,8 @@ public:
     void setFlyView(bool flyView) { _flyView = flyView; }
     bool autoSaveActive(void) const { return _autoSaveTimer.isActive(); }
     void setAutoSaveActive(bool active);
+    bool canUndo(void) const { return !_undoStack.isEmpty(); }
+    bool canRedo(void) const { return !_redoStack.isEmpty(); }
     void setUserSelectedManualCreation(bool userSelectedManualCreation);
 
     QJsonDocument saveToJson();
@@ -146,6 +154,7 @@ signals:
     void managerVehicleChanged(Vehicle* managerVehicle);
     void userSelectedManualCreationChanged();
     void autoSaveActiveChanged();
+    void undoChanged();
 
 private slots:
     void _activeVehicleChanged(Vehicle* activeVehicle);
@@ -218,6 +227,24 @@ private:
     QmlObjectListModel* _planCreators = nullptr;
     QGCMAVLinkTypes::VehicleClass_t _planCreatorsVehicleClass = -1;
     bool _userSelectedManualCreation = false;
+    /// A plan as it was between two edits
+    struct PlanState
+    {
+        QByteArray json;
+        QByteArray key;  ///< json without the values which change by themselves
+        bool empty = true;
+    };
+
+    PlanState _planState();
+    bool _planStateComplete() const;
+    void _recordEdit(bool settled);
+    void _showPlanState(const PlanState& state);
+    void _resetUndo();
+
+    QList<PlanState> _undoStack;
+    QList<PlanState> _redoStack;
+    PlanState _undoCurrent;     ///< The plan after the last recorded edit
+    QByteArray _undoPending;    ///< An edit which may still be in progress, such as a drag
     QTimer _autoSaveTimer;
     QByteArray _autoSaveIgnored;    ///< Plan contents which are not a user edit, or which could not be written
     bool _autoSaveFailed = false;   ///< Edits remain which could not be saved

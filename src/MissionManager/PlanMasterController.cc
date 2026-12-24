@@ -4,6 +4,7 @@
 #include <QtCore/QDir>
 #include <QtCore/QSaveFile>
 #include <QtCore/QFileInfo>
+#include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QScopedValueRollback>
 
@@ -102,8 +103,11 @@ void PlanMasterController::_commonInit(void)
         this, &PlanMasterController::syncInProgressChanged, this, [this]() { _initialPlanRequestCompleteChanged(_managerVehicle->initialPlanRequestComplete()); },
         Qt::QueuedConnection);
 
-    _autoSaveTimer.setInterval(1000);
-    connect(&_autoSaveTimer, &QTimer::timeout, this, &PlanMasterController::autoSave);
+    _autoSaveTimer.setInterval(500);
+    connect(&_autoSaveTimer, &QTimer::timeout, this, [this]() {
+        _recordEdit(false /* settled */);
+        (void) autoSave();
+    });
 
     // Offline vehicle can change firmware/vehicle type
     connect(_controllerVehicle, &Vehicle::vehicleTypeChanged, this, &PlanMasterController::_updatePlanCreatorsList);
@@ -312,6 +316,7 @@ void PlanMasterController::_loadRallyPointsComplete(void)
     qCDebug(PlanMasterControllerLog) << "PlanMasterController::_loadRallyPointsComplete";
     // The old file association no longer describes the downloaded plan.
     _clearCurrentPlanFile();
+    _resetUndo();
     const bool edited = _downloadEdited || (_downloadHomeEdited && !isEmpty());
     _setDirtyStates(edited, edited);
 }
@@ -438,6 +443,7 @@ void PlanMasterController::loadFromFile(const QString& filename)
         emit currentPlanFileChanged();
         _setDirtyStates(_missionController.homePositionChangedOnFileLoad() && !isEmpty(), true /* dirtyForUpload */);
         // Opening a plan is not an edit
+        _resetUndo();
         _autoSaveFailed = false;
         _autoSaveIgnored = _dirtyForSave ? saveToJson().toJson() : QByteArray();
     } else {
@@ -560,16 +566,142 @@ void PlanMasterController::setAutoSaveActive(bool active)
         return;
     }
     if (active) {
+        _undoCurrent = {};
         // Changes from while the plan could not be edited come from the vehicle, for example its home position
         if (!_autoSaveFailed) {
             _autoSaveIgnored = hasUnsavedChanges() ? saveToJson().toJson() : QByteArray();
         }
         _autoSaveTimer.start();
     } else {
+        _recordEdit(true /* settled */);
         _autoSaveFailed = !autoSave();
         _autoSaveTimer.stop();
     }
     emit autoSaveActiveChanged();
+}
+
+PlanMasterController::PlanState PlanMasterController::_planState()
+{
+    PlanState state;
+    QJsonObject plan = saveToJson().object();
+    state.json = QJsonDocument(plan).toJson(QJsonDocument::Compact);
+    state.empty = isEmpty();
+
+    // Terrain data arrives later and changes these without an edit
+    QJsonObject mission = plan[kJsonMissionObjectKey].toObject();
+    QJsonArray home = mission[QStringLiteral("plannedHomePosition")].toArray();
+    if (home.count() > 2) {
+        home.removeAt(2);
+        mission[QStringLiteral("plannedHomePosition")] = home;
+    }
+    QJsonArray items = mission[QStringLiteral("items")].toArray();
+    for (qsizetype i = 0; i < items.count(); i++) {
+        QJsonObject item = items[i].toObject();
+        item.remove(QStringLiteral("AMSLAltAboveTerrain"));
+        items[i] = item;
+    }
+    mission[QStringLiteral("items")] = items;
+    plan[kJsonMissionObjectKey] = mission;
+    state.key = QJsonDocument(plan).toJson(QJsonDocument::Compact);
+    return state;
+}
+
+bool PlanMasterController::_planStateComplete() const
+{
+    return !syncInProgress() && (_loadSequence == SyncSequence::Idle) && (readyForSaveState() != VisualMissionItem::NotReadyForSaveData);
+}
+
+void PlanMasterController::_recordEdit(bool settled)
+{
+    static constexpr qsizetype kMaxSteps = 100;
+
+    if (_flyView || !_planStateComplete()) {
+        return;
+    }
+    const PlanState state = _planState();
+    if (_undoCurrent.json.isEmpty()) {
+        _undoCurrent = state;
+        _undoPending.clear();
+        return;
+    }
+    if (state.key == _undoCurrent.key) {
+        _undoCurrent = state;
+        _undoPending.clear();
+        return;
+    }
+    if (!settled && (state.key != _undoPending)) {
+        _undoPending = state.key;
+        return;
+    }
+    _undoStack.append(_undoCurrent);
+    if (_undoStack.count() > kMaxSteps) {
+        _undoStack.removeFirst();
+    }
+    _redoStack.clear();
+    _undoCurrent = state;
+    _undoPending.clear();
+    emit undoChanged();
+}
+
+void PlanMasterController::_resetUndo()
+{
+    _undoStack.clear();
+    _redoStack.clear();
+    _undoCurrent = {};
+    _undoPending.clear();
+    emit undoChanged();
+}
+
+void PlanMasterController::_showPlanState(const PlanState& state)
+{
+    const int sequenceNumber = _missionController.currentPlanViewSeqNum();
+    if (state.empty) {
+        _missionController.removeAll();
+        _geoFenceController.removeAll();
+        _rallyPointController.removeAll();
+    } else {
+        const QScopedValueRollback<bool> loadingFromFile(_loadingFromFile, true);
+        QString errorString;
+        if (!_loadPlanJson(state.json, errorString)) {
+            QGC::showAppMessage(tr("Undo failed. %1").arg(errorString));
+        }
+    }
+    _updateFirmwareVehicleTypeTracking();
+    _missionController.setCurrentPlanViewSeqNum(0, true);
+    if (sequenceNumber > 0 && sequenceNumber < _missionController.visualItems()->count()) {
+        _missionController.setCurrentPlanViewSeqNum(sequenceNumber, true);
+    }
+    _setDirtyStates(true, true);
+    _autoSaveIgnored.clear();
+    _undoCurrent = _planState();
+    _undoPending.clear();
+    emit undoChanged();
+}
+
+void PlanMasterController::undo()
+{
+    if (syncInProgress()) {
+        return;
+    }
+    _recordEdit(true /* settled */);
+    if (_undoStack.isEmpty()) {
+        return;
+    }
+    _redoStack.append(_undoCurrent);
+    _showPlanState(_undoStack.takeLast());
+}
+
+void PlanMasterController::redo()
+{
+    if (syncInProgress()) {
+        return;
+    }
+    _recordEdit(true /* settled */);
+    if (_redoStack.isEmpty()) {
+        return;
+    }
+    _undoStack.append(_undoCurrent);
+    _showPlanState(_redoStack.takeLast());
 }
 
 bool PlanMasterController::autoSave()
@@ -758,6 +890,7 @@ void PlanMasterController::_showPlanFromManagerVehicle(void)
 
     // The editor now shows the vehicle's plan: not dirty, and any previous file
     // association no longer describes the contents
+    _resetUndo();
     _clearCurrentPlanFile();
     _setDirtyStates(false, false);
 }

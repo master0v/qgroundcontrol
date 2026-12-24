@@ -38,6 +38,13 @@ ColumnLayout {
                 if (instrumentValueData.factName.startsWith("Altitude") && instrumentValueData.fact.units === "ft" && !isNaN(instrumentValueData.fact.rawValue)) {
                     value += "  " + instrumentValueData.fact.rawValue.toFixed(1) + " m"
                 }
+                // Wind speed gets the direction the wind comes from
+                if (instrumentValueData.factGroupName === "Wind" && instrumentValueData.factName === "Speed") {
+                    const vehicle = QGroundControl.multiVehicleManager.activeVehicle
+                    if (vehicle && !isNaN(vehicle.wind.direction.rawValue)) {
+                        value += qsTr("  from %1°").arg(Math.round(vehicle.wind.direction.rawValue) % 360)
+                    }
+                }
                 return value
             } else {
                 return qsTr("–")
