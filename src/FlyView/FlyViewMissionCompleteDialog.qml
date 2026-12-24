@@ -29,9 +29,7 @@ Item {
             _vehicleWasArmed = true
             _vehicleWasInMissionFlightMode = _vehicleInMissionFlightMode
         } else {
-            if (_showMissionCompleteDialog) {
-                missionCompleteDialogFactory.open()
-            }
+            // No "Flight Plan complete" popup (Alexei, 2026-12-24)
             _vehicleWasArmed = false
             _vehicleWasInMissionFlightMode = false
         }

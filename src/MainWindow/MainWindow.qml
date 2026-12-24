@@ -182,8 +182,8 @@ ApplicationWindow {
     //-------------------------------------------------------------------------
     //-- Global simple message dialog
 
-    function _showMessageDialogWorker(owner, dialogTitle, dialogText, buttons = Dialog.Ok, acceptFunction = null, closeFunction = null, bypassNavigationCheck = false) {
-        let dialog = simpleMessageDialogComponent.createObject(owner, { title: dialogTitle, text: dialogText, buttons: buttons, acceptFunction: acceptFunction, closeFunction: closeFunction, bypassNavigationCheck: bypassNavigationCheck })
+    function _showMessageDialogWorker(owner, dialogTitle, dialogText, buttons = Dialog.Ok, acceptFunction = null, closeFunction = null, bypassNavigationCheck = false, autoAcceptSeconds = 0) {
+        let dialog = simpleMessageDialogComponent.createObject(owner, { title: dialogTitle, text: dialogText, buttons: buttons, acceptFunction: acceptFunction, closeFunction: closeFunction, bypassNavigationCheck: bypassNavigationCheck, autoAcceptSeconds: autoAcceptSeconds })
         dialog.open()
     }
 
@@ -331,7 +331,8 @@ ApplicationWindow {
                 Dialog.Yes | Dialog.No,
                 function() { accepted = true; _closeChecksToSkip |= _skipActiveConnectionsCheckMask; performCloseChecks() },
                 function() { if (!accepted) _reentrantCloseGuard = false },
-                true /* bypassNavigationCheck */)
+                true /* bypassNavigationCheck */,
+                3 /* autoAcceptSeconds */)
             return false
         } else {
             return true
