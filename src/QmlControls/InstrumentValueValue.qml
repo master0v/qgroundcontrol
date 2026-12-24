@@ -26,7 +26,7 @@ ColumnLayout {
     /// The number and its unit are separate, and the number has a fixed width, so the unit stays in place.
     /// number2 and unit2 are a second value in the same place, sample is the widest number to expect.
     function valueParts() {
-        const parts = { number: qsTr("–"), unit: "", number2: "", unit2: "", sample: "0000.0", unitSample: "" }
+        const parts = { number: qsTr("–"), unit: "", number2: "", unit2: "", number3: "", sample: "0000.0", unitSample: "" }
         const fact = instrumentValueData.fact
         if (!fact) {
             return parts
@@ -38,27 +38,35 @@ ColumnLayout {
         if (factName === "ClimbRate" && known) {
             // Vario in feet per minute and m/s, whatever the speed unit is
             parts.number = (Math.round(fact.rawValue * 19.685) * 10).toFixed(0)
-            parts.unit = instrumentValueData.showUnits ? "ft/min" : ""
-            parts.unitSample = "ft/min"
+            parts.unit = instrumentValueData.showUnits ? "fpm" : ""
+            parts.unitSample = "fpm"
             parts.number2 = (Math.round(fact.rawValue * 10) / 10 + 0).toFixed(1)
             parts.unit2 = "m/s"
         } else if (factName.startsWith("Altitude") && fact.units === "ft" && known) {
             // Heights shown in feet get meters next to them: plans, fence and laser are in meters
             parts.number2 = fact.rawValue.toFixed(1)
             parts.unit2 = "m"
-            parts.unitSample = "ft/min" // under the second value of the vario
+            parts.unitSample = "fpm" // under the second value of the vario
         } else if (factName === "AirSpeed" && fact.units !== "m/s" && known) {
             parts.number2 = fact.rawValue.toFixed(1)
             parts.unit2 = "m/s"
-            parts.unitSample = "ft/min"
+            parts.unitSample = "fpm"
         } else if (factName.startsWith("Flight") && fact.units === "min") {
             parts.sample = "000"
         } else if (instrumentValueData.factGroupName === "Wind" && factName === "Speed") {
-            // Wind speed gets the direction the wind comes from
+            // Wind speed also in m/s, then the direction the wind comes from
+            if (fact.units !== "m/s" && known) {
+                parts.number2 = fact.rawValue.toFixed(1)
+                parts.unit2 = "m/s"
+            }
             const vehicle = QGroundControl.multiVehicleManager.activeVehicle
             if (vehicle && !isNaN(vehicle.wind.direction.rawValue)) {
-                parts.unit += qsTr("  from")
-                parts.number2 = Math.round(vehicle.wind.direction.rawValue) % 360 + "°"
+                if (parts.unit2) {
+                    parts.unit2 += qsTr("  from")
+                } else {
+                    parts.unit += qsTr("  from")
+                }
+                parts.number3 = Math.round(vehicle.wind.direction.rawValue) % 360 + "°"
             }
         }
         return parts
@@ -84,7 +92,13 @@ ColumnLayout {
     TextMetrics {
         id:             number2Metrics
         font:           numberLabel.font
-        text:           instrumentValueData.factGroupName === "Wind" ? "000°" : "000.0"
+        text:           "000.0"
+    }
+
+    TextMetrics {
+        id:             number3Metrics
+        font:           numberLabel.font
+        text:           "000°"
     }
 
     TextMetrics {
@@ -122,6 +136,13 @@ ColumnLayout {
         UnitLabel {
             visible:                text !== ""
             text:                   _parts.unit2
+        }
+
+        ValueLabel {
+            visible:                text !== ""
+            width:                  Math.max(implicitWidth, Math.ceil(number3Metrics.advanceWidth))
+            horizontalAlignment:    Text.AlignRight
+            text:                   _parts.number3
         }
     }
 }

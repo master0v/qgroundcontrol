@@ -8,7 +8,7 @@ PANELS = {   # settings group: columns of (fact group, fact, label, icon, limits
     'TelemetryBarUserSettings': [
     [('Vehicle', 'AirSpeed', 'Airspeed', 'dashboard.svg', [3, 8, 9], [W, RED, AMBER, W]),       # under 3 it is on the ground; the stall is probably under 7.5
      ('Vehicle', 'ClimbRate', 'Vario', 'swap.svg', [-1.5, 0.3], [AMBER, W, GREEN]),              # with soaring on: movement of the air
-     ('Vehicle', 'AltitudeRelative', 'Height', 'arrow-thin-up.svg'),
+     ('Vehicle', 'AltitudeRelative', 'AAL', 'arrow-thin-up.svg'),
      ('DistanceSensor', 'RotationPitch270', 'Laser', 'arrow-base-down.svg'),
      ('Vehicle', 'ThrottlePct', 'Throttle', 'bolt.svg')]],
     'TelemetryBarTopRight': [
