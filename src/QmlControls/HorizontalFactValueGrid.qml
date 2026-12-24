@@ -48,7 +48,8 @@ HorizontalFactValueGridTemplate {
 
                             InstrumentValueLabel {
                                 Layout.fillHeight:      true
-                                Layout.alignment:       Qt.AlignRight
+                                Layout.fillWidth:       false
+                                Layout.alignment:       Qt.AlignLeft
                                 instrumentValueData:    object
                             }
                         }

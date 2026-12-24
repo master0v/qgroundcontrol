@@ -22,14 +22,19 @@ ColumnLayout {
 
     QGCLabel {
         id:                 label
-        Layout.alignment:   Qt.AlignVCenter
+        Layout.alignment:   Qt.AlignVCenter | Qt.AlignLeft
         font.pointSize:     _fontSize
         color:              instrumentValueData.isValidColor(instrumentValueData.currentColor) ? instrumentValueData.currentColor : qgcPal.textPrimary
         text:               valueText()
 
         function valueText() {
             if (instrumentValueData.fact) {
-                return instrumentValueData.fact.enumOrValueString + (instrumentValueData.showUnits ? " " + instrumentValueData.fact.units : "")
+                let value = instrumentValueData.fact.enumOrValueString + (instrumentValueData.showUnits ? " " + instrumentValueData.fact.units : "")
+                // Heights shown in feet get meters next to them: plans, fence and laser are in meters
+                if (instrumentValueData.factName.startsWith("Altitude") && instrumentValueData.fact.units === "ft" && !isNaN(instrumentValueData.fact.rawValue)) {
+                    value += "  " + instrumentValueData.fact.rawValue.toFixed(1) + " m"
+                }
+                return value
             } else {
                 return qsTr("–")
             }
