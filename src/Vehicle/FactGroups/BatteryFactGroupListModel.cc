@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+#include <QtCore/QSettings>
+
 #include "MAVLinkLib.h"
 #include "ParameterManager.h"
 #include "Vehicle.h"
@@ -51,6 +53,8 @@ BatteryFactGroup::BatteryFactGroup(uint32_t batteryId, QObject* parent)
     _addFact(&_instantPowerFact);
     _addFact(&_flightLeftFact);
     _addFact(&_flightReserveFact);
+
+    _expectedMahPerMinute = QSettings().value(QStringLiteral("Glider/cruiseMahPerMinute"), 0).toDouble();
 
     _idFact.setRawValue(batteryId);
     _batteryFunctionFact.setRawValue(MAV_BATTERY_FUNCTION_UNKNOWN);
@@ -161,20 +165,19 @@ void BatteryFactGroup::_updateFlightLeft(Vehicle* vehicle)
     static constexpr double kEmptyPercent = 30;    // counts as empty
     static constexpr double kReservePercent = 10;  // the reserve ends here
     static constexpr qint64 kWindowMs = 120 * 1000;
-    static constexpr qint64 kMinimumMs = 20 * 1000;
+    static constexpr qint64 kMinimumMs = 20 * 1000;   // without an expected use
+    static constexpr double kExpectedMinutes = 1;     // the expected use fades out over this time
 
     const double used = mahConsumed()->rawValue().toDouble();
     const double percent = percentRemaining()->rawValue().toDouble();
     double left = qQNaN();
     double reserve = qQNaN();
 
-    if (!vehicle || !vehicle->armed() || qIsNaN(used) || qIsNaN(percent)) {
-        _useHistory.clear();
-    } else {
-        if (_useHistory.isEmpty()) {
-            _useClock.start();
-        } else if (used < _useHistory.last().second) {
+    if (vehicle && !qIsNaN(used) && !qIsNaN(percent)) {
+        if (!vehicle->armed() || (!_useHistory.isEmpty() && (used < _useHistory.last().second))) {
             _useHistory.clear();
+        }
+        if (_useHistory.isEmpty()) {
             _useClock.start();
         }
         const qint64 now = _useClock.elapsed();
@@ -188,11 +191,15 @@ void BatteryFactGroup::_updateFlightLeft(Vehicle* vehicle)
         ParameterManager* const parameters = vehicle->parameterManager();
         const double capacity =
             parameters->parameterExists(ParameterManager::defaultComponentId, capacityName) ? parameters->getParameter(ParameterManager::defaultComponentId, capacityName)->rawValue().toDouble() : 0;
-        const qint64 span = now - _useHistory.first().first;
-        const double mahPerMinute = (span > 0) ? (used - _useHistory.first().second) / (span / 60000.0) : 0;
 
-        if ((span >= kMinimumMs) && (capacity > 0) && (mahPerMinute > 0)) {
-            const double minutesPerPercent = capacity / 100 / mahPerMinute;
+        const qint64 spanMs = now - _useHistory.first().first;
+        const double minutes = spanMs / 60000.0;
+        const double expectedMinutes = (_expectedMahPerMinute > 0) ? qMax(0.0, kExpectedMinutes - minutes) : 0;
+        const double mah = (used - _useHistory.first().second) + (_expectedMahPerMinute * expectedMinutes);
+        const bool enough = (_expectedMahPerMinute > 0) || (spanMs >= kMinimumMs);
+
+        if (enough && (capacity > 0) && (mah > 0)) {
+            const double minutesPerPercent = capacity / 100 / (mah / (minutes + expectedMinutes));
             // Rounded down, so it never promises more than there is
             left = std::floor(qMax(0.0, percent - kEmptyPercent) * minutesPerPercent);
             reserve = std::floor(qMax(0.0, qMin(percent, kEmptyPercent) - kReservePercent) * minutesPerPercent);

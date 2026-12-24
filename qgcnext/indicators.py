@@ -31,4 +31,8 @@ for name, columns in PANELS.items():
     new = '\n'.join(o) + '\n'
     s, n = re.subn(r'\[' + name + r'-1\]\n.*?(?=\n\[|\Z)', lambda m: new, s, flags=re.S)
     if not n: s = s.rstrip('\n') + '\n\n' + new
+# mAh a minute in level laps, flight 2 (2026-12-24): where Left and Reserve start before live use takes over
+glider = '[Glider]\ncruiseMahPerMinute=55\n'
+s, n = re.subn(r'\[Glider\]\n.*?(?=\n\[|\Z)', lambda m: glider, s, flags=re.S)
+if not n: s = s.rstrip('\n') + '\n\n' + glider
 open(F, 'w', encoding='utf-8', errors='surrogateescape').write(s); print('indicators written')

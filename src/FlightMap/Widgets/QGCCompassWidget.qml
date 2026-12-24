@@ -25,6 +25,8 @@ Rectangle {
     property real _groundSpeed:                 vehicle ? vehicle.groundSpeed.rawValue : 0
     property real _headingToNextWP:             vehicle ? vehicle.headingToNextWP.rawValue : 0
     property real _courseOverGround:            vehicle ? vehicle.gps.courseOverGround.rawValue : 0
+    property real _windSpeed:                   vehicle ? vehicle.wind.speed.rawValue : 0
+    property real _windDirection:               vehicle ? vehicle.wind.direction.rawValue : 0
     property var  _flyViewSettings:             QGroundControl.settingsManager.flyViewSettings
     property bool _showAdditionalIndicators:    _flyViewSettings.showAdditionalIndicatorsCompass.value && !usedByMultipleVehicleList
     property bool _lockNoseUpCompass:           _flyViewSettings.lockNoseUpCompass.value && !usedByMultipleVehicleList
@@ -91,6 +93,37 @@ Rectangle {
             sourceSize.height:  parent.height
             visible:            showHeadingToNextWP()
             rotation:           _headingToNextWP
+        }
+
+        // Wind: on the side it comes from, pointing the way the air moves
+        Canvas {
+            id:             windArrow
+            anchors.fill:   parent
+            visible:        !!vehicle && !usedByMultipleVehicleList && _windSpeed >= 0.3 && !isNaN(_windDirection)
+            rotation:       isNaN(_windDirection) ? 0 : _windDirection
+
+            onWidthChanged: requestPaint()
+            onPaint: {
+                const ctx = getContext("2d")
+                const r = width / 2
+                const tail = r * 0.02
+                const tip = r * 0.36
+                const headTop = r * 0.17
+                const headHalf = r * 0.13
+                const shaftHalf = r * 0.05
+                ctx.reset()
+                ctx.fillStyle = "#4fc3f7"
+                ctx.beginPath()
+                ctx.moveTo(r, tip)
+                ctx.lineTo(r - headHalf, headTop)
+                ctx.lineTo(r - shaftHalf, headTop)
+                ctx.lineTo(r - shaftHalf, tail)
+                ctx.lineTo(r + shaftHalf, tail)
+                ctx.lineTo(r + shaftHalf, headTop)
+                ctx.lineTo(r + headHalf, headTop)
+                ctx.closePath()
+                ctx.fill()
+            }
         }
 
         // Launch location indicator

@@ -70,6 +70,7 @@ private:
     void _handleBatteryStatus(Vehicle* vehicle, const mavlink_message_t& message);
     void _updateFlightLeft(Vehicle* vehicle);
 
+    double _expectedMahPerMinute = 0;  ///< Known use in level flight, from the settings; 0 if not known
     QElapsedTimer _useClock;
     QList<QPair<qint64, double>> _useHistory;  ///< Time in ms, mAh used: since arming, at most the last two minutes
 
