@@ -4,7 +4,9 @@ import QtQuick.Layouts
 import QGroundControl
 import QGroundControl.Controls
 
-ColumnLayout {
+RowLayout {
+    spacing: ScreenTools.defaultFontPixelWidth / 2
+
     property var    instrumentValueData:        null
 
     property var    _rgFontSizes:               [ ScreenTools.defaultFontPointSize, ScreenTools.smallFontPointSize, ScreenTools.mediumFontPointSize, ScreenTools.largeFontPointSize ]
@@ -59,6 +61,6 @@ ColumnLayout {
         text:               instrumentValueData.text
         color:              _color
         opacity:            instrumentValueData.currentOpacity
-        visible:            !_iconVisible
+        visible:            !_iconVisible || text !== ""
     }
 }
