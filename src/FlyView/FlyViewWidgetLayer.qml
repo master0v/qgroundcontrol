@@ -82,6 +82,27 @@ Item {
         spacing:            _layoutSpacing
     }
 
+    // QGCNext: two more value panels, each with its own saved layout. The main one stays next to the compass.
+    TelemetryValuesBar {
+        id:                     bottomLeftValues
+        anchors.left:           parent.left
+        anchors.bottom:         parent.bottom
+        anchors.bottomMargin:   pipViewRect.height > 0 ? _root.height - pipViewRect.y + _toolsMargin : 0
+        settingsGroup:          "TelemetryBarBottomLeft"
+        specificVehicleForCard: null
+        visible:                !!_activeVehicle && _activeVehicle.fixedWing && !QGroundControl.videoManager.fullScreen
+    }
+
+    TelemetryValuesBar {
+        id:                     topRightValues
+        anchors.right:          parent.right
+        anchors.top:            topRightPanel.visible ? topRightPanel.bottom : topRightColumnLayout.bottom
+        anchors.topMargin:      _toolsMargin
+        settingsGroup:          "TelemetryBarTopRight"
+        specificVehicleForCard: null
+        visible:                bottomLeftValues.visible
+    }
+
     FlyViewMissionCompleteDialog {
         missionController:      _missionController
         geoFenceController:     _geoFenceController

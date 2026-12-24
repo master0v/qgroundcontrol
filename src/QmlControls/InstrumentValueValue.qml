@@ -29,6 +29,10 @@ ColumnLayout {
 
         function valueText() {
             if (instrumentValueData.fact) {
+                // Vario in feet per minute, whatever the speed unit is
+                if (instrumentValueData.factName === "ClimbRate" && !isNaN(instrumentValueData.fact.rawValue)) {
+                    return (Math.round(instrumentValueData.fact.rawValue * 19.685) * 10).toFixed(0) + (instrumentValueData.showUnits ? " ft/min" : "")
+                }
                 let value = instrumentValueData.fact.enumOrValueString + (instrumentValueData.showUnits ? " " + instrumentValueData.fact.units : "")
                 // Heights shown in feet get meters next to them: plans, fence and laser are in meters
                 if (instrumentValueData.factName.startsWith("Altitude") && instrumentValueData.fact.units === "ft" && !isNaN(instrumentValueData.fact.rawValue)) {
