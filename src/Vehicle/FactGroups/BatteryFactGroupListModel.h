@@ -1,5 +1,9 @@
 #pragma once
 
+#include <QtCore/QElapsedTimer>
+#include <QtCore/QList>
+#include <QtCore/QPair>
+
 #include "FactGroupListModel.h"
 
 class BatteryFactGroupListModel : public FactGroupListModel
@@ -33,6 +37,8 @@ class BatteryFactGroup : public FactGroupWithId
     Q_PROPERTY(Fact* timeRemainingStr READ timeRemainingStr CONSTANT)
     Q_PROPERTY(Fact* chargeState      READ chargeState      CONSTANT)
     Q_PROPERTY(Fact* instantPower     READ instantPower     CONSTANT)
+    Q_PROPERTY(Fact* flightLeft       READ flightLeft       CONSTANT)
+    Q_PROPERTY(Fact* flightReserve    READ flightReserve    CONSTANT)
     // clang-format on
 
 public:
@@ -49,6 +55,8 @@ public:
     Fact* timeRemaining() { return &_timeRemainingFact; }
     Fact* timeRemainingStr() { return &_timeRemainingStrFact; }
     Fact* chargeState() { return &_chargeStateFact; }
+    Fact* flightLeft() { return &_flightLeftFact; }
+    Fact* flightReserve() { return &_flightReserveFact; }
 
     // Overrides from FactGroup
     void handleMessage(Vehicle* vehicle, const mavlink_message_t& message) final;
@@ -60,6 +68,10 @@ private:
     void _handleHighLatency(Vehicle* vehicle, const mavlink_message_t& message);
     void _handleHighLatency2(Vehicle* vehicle, const mavlink_message_t& message);
     void _handleBatteryStatus(Vehicle* vehicle, const mavlink_message_t& message);
+    void _updateFlightLeft(Vehicle* vehicle);
+
+    QElapsedTimer _useClock;
+    QList<QPair<qint64, double>> _useHistory;  ///< Time in ms, mAh used: since arming, at most the last two minutes
 
     Fact _batteryFunctionFact = Fact(0, QStringLiteral("batteryFunction"), FactMetaData::valueTypeUint8);
     Fact _batteryTypeFact = Fact(0, QStringLiteral("batteryType"), FactMetaData::valueTypeUint8);
@@ -72,4 +84,6 @@ private:
     Fact _timeRemainingStrFact = Fact(0, QStringLiteral("timeRemainingStr"), FactMetaData::valueTypeString);
     Fact _chargeStateFact = Fact(0, QStringLiteral("chargeState"), FactMetaData::valueTypeUint8);
     Fact _instantPowerFact = Fact(0, QStringLiteral("instantPower"), FactMetaData::valueTypeDouble);
+    Fact _flightLeftFact = Fact(0, QStringLiteral("flightLeft"), FactMetaData::valueTypeDouble);
+    Fact _flightReserveFact = Fact(0, QStringLiteral("flightReserve"), FactMetaData::valueTypeDouble);
 };

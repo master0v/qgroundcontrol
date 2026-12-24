@@ -12,7 +12,8 @@ PANELS = {   # settings group: columns of (fact group, fact, label, icon, limits
     'TelemetryBarTopRight': [
     [('Vehicle', 'ClimbRate', 'Vario', 'swap.svg', [-1.5, 0.3], [AMBER, W, GREEN]),              # with soaring on: movement of the air
      ('Vehicle', 'ThrottlePct', 'Throttle', 'bolt.svg'),
-     ('Battery0', 'PercentRemaining', 'Battery', 'battery-half.svg', [15, 30], [RED, AMBER, W])]],
+     ('Battery0', 'FlightLeft', 'Left', 'timer.svg', [1, 5], [RED, AMBER, W]),                   # minutes to 30% battery
+     ('Battery0', 'FlightReserve', 'Reserve', 'battery-low.svg', [2], [RED, W])]],               # minutes from 30% to 10%
     'TelemetryBarUserSettings': [
     [('Vehicle', 'DistanceToHome', 'Home', 'home.svg'),
      ('Wind', 'Speed', 'Wind', 'cloud.svg'),

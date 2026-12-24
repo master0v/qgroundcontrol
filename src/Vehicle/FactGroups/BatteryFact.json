@@ -74,6 +74,22 @@
     "units":            "s"
 },
 {
+    "name":             "flightLeft",
+    "shortDesc":        "Flight Left",
+    "longDesc":         "Minutes until 30% battery, at the average current of the last two minutes",
+    "type":             "double",
+    "decimalPlaces":    0,
+    "units":            "min"
+},
+{
+    "name":             "flightReserve",
+    "shortDesc":        "Reserve",
+    "longDesc":         "Minutes between 30% and 10% battery, at the average current of the last two minutes",
+    "type":             "double",
+    "decimalPlaces":    0,
+    "units":            "min"
+},
+{
     "name":             "timeRemainingStr",
     "shortDesc":        "Time Remaining",
     "type":             "string"

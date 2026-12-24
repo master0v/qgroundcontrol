@@ -125,6 +125,7 @@ Item {
     PlanMasterController {
         id: planMasterController
         flyView: false
+        autoSaveActive: _root.visible
 
         Component.onCompleted: {
             _planMasterController.start()

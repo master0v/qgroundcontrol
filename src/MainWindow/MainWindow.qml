@@ -250,7 +250,8 @@ ApplicationWindow {
         // If either happened the edits are recoverable, so closing loses nothing.
         // With no active vehicle an upload can't have happened, so treat the plan as
         // not uploaded regardless of dirtyForUpload.
-        return planView._planMasterController.dirtyForSave &&
+        // Edits save themselves, so this is only for edits which could not be saved.
+        return !planView._planMasterController.autoSave() && planView._planMasterController.dirtyForSave &&
                 (planView._planMasterController.dirtyForUpload || !QGroundControl.multiVehicleManager.activeVehicle)
     }
 

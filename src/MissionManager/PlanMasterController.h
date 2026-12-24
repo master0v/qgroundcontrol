@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QtCore/QByteArray>
+#include <QtCore/QTimer>
 #include <QtCore/QObject>
 #include <QtQmlIntegration/QtQmlIntegration>
 
@@ -48,6 +50,7 @@ public:
     Q_PROPERTY(QStringList           saveNameFilters      READ saveNameFilters      CONSTANT)  ///< File filter list saving plan files
 
     Q_PROPERTY(bool                flyView                    MEMBER _flyView)
+    Q_PROPERTY(bool                autoSaveActive             READ   autoSaveActive             WRITE setAutoSaveActive             NOTIFY autoSaveActiveChanged)  ///< true: The user can edit the plan now, edits are saved as they are made
     Q_PROPERTY(Vehicle*            managerVehicle             READ   managerVehicle                                                 NOTIFY managerVehicleChanged)  ///< Either active vehicle or _controllerVehicle if no active vehicle
     Q_PROPERTY(bool                offline                    READ   offline                                                        NOTIFY offlineChanged)  ///< true: controller is not connected to an active vehicle
     Q_PROPERTY(bool                containsItems              READ   containsItems                                                  NOTIFY containsItemsChanged)  ///< true: Elemement is non-empty
@@ -84,6 +87,9 @@ public:
     Q_INVOKABLE void loadFromFile(const QString& filename);
     Q_INVOKABLE bool saveToCurrent();
     Q_INVOKABLE bool saveToFile(const QString& filename);
+    /// Writes edits made in the Plan View to the plan's file, naming a new file if there is none.
+    ///     @return true: no edits are left unsaved
+    Q_INVOKABLE bool autoSave();
     Q_INVOKABLE void saveToKml(const QString& filename);
 
     Q_INVOKABLE void removeAll(void);             ///< Removes all from controller only, sync required to remove from vehicle
@@ -112,6 +118,8 @@ public:
     QmlObjectListModel* planCreators(void) const { return _planCreators; }
 
     void setFlyView(bool flyView) { _flyView = flyView; }
+    bool autoSaveActive(void) const { return _autoSaveTimer.isActive(); }
+    void setAutoSaveActive(bool active);
     void setUserSelectedManualCreation(bool userSelectedManualCreation);
 
     QJsonDocument saveToJson();
@@ -137,6 +145,7 @@ signals:
     void planCreatorsChanged(QmlObjectListModel* planCreators);
     void managerVehicleChanged(Vehicle* managerVehicle);
     void userSelectedManualCreationChanged();
+    void autoSaveActiveChanged();
 
 private slots:
     void _activeVehicleChanged(Vehicle* activeVehicle);
@@ -209,4 +218,7 @@ private:
     QmlObjectListModel* _planCreators = nullptr;
     QGCMAVLinkTypes::VehicleClass_t _planCreatorsVehicleClass = -1;
     bool _userSelectedManualCreation = false;
+    QTimer _autoSaveTimer;
+    QByteArray _autoSaveIgnored;    ///< Plan contents which are not a user edit, or which could not be written
+    bool _autoSaveFailed = false;   ///< Edits remain which could not be saved
 };

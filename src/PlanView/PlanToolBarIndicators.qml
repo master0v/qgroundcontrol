@@ -33,7 +33,7 @@ RowLayout {
     }
 
     function _downloadClicked() {
-        if (_saveDirty) {
+        if (!_planMasterController.autoSave()) {
             QGroundControl.showMessageDialog(root, qsTr("Download"),
                                          qsTr("You have unsaved changes. Downloading from the Vehicle will lose these changes. Are you sure?"),
                                          Dialog.Yes | Dialog.Cancel,
@@ -44,6 +44,10 @@ RowLayout {
     }
 
     function _openButtonClicked() {
+        if (_planMasterController.autoSave()) {
+            _planMasterController.loadFromSelectedFile()
+            return
+        }
         // Unsent changes don't matter when offline or when the plan is safely saved to a file
         let planSafeOnDisk = !_saveDirty && _planMasterController.currentPlanFile !== ""
         let unsentChanges = _uploadDirty && !_controllerOffline && !planSafeOnDisk
@@ -121,7 +125,7 @@ RowLayout {
         text: qsTr("Save")
         iconSource: "/res/SaveToDisk.svg"
         enabled: !_syncInProgress && _hasPlanItems
-        primary: _saveDirty
+        visible: false // Edits save themselves
         onClicked: { toolbarButtonClicked(); _saveButtonClicked() }
     }
 

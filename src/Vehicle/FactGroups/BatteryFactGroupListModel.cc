@@ -1,6 +1,10 @@
 #include "BatteryFactGroupListModel.h"
 
+#include <cmath>
+
 #include "MAVLinkLib.h"
+#include "ParameterManager.h"
+#include "Vehicle.h"
 
 BatteryFactGroupListModel::BatteryFactGroupListModel(QObject* parent)
     : FactGroupListModel("battery", parent)
@@ -45,6 +49,8 @@ BatteryFactGroup::BatteryFactGroup(uint32_t batteryId, QObject* parent)
     _addFact(&_timeRemainingStrFact);
     _addFact(&_chargeStateFact);
     _addFact(&_instantPowerFact);
+    _addFact(&_flightLeftFact);
+    _addFact(&_flightReserveFact);
 
     _idFact.setRawValue(batteryId);
     _batteryFunctionFact.setRawValue(MAV_BATTERY_FUNCTION_UNKNOWN);
@@ -57,6 +63,8 @@ BatteryFactGroup::BatteryFactGroup(uint32_t batteryId, QObject* parent)
     _timeRemainingFact.setRawValue(qQNaN());
     _chargeStateFact.setRawValue(MAV_BATTERY_CHARGE_STATE_UNDEFINED);
     _instantPowerFact.setRawValue(qQNaN());
+    _flightLeftFact.setRawValue(qQNaN());
+    _flightReserveFact.setRawValue(qQNaN());
 
     (void) connect(&_timeRemainingFact, &Fact::rawValueChanged, this, &BatteryFactGroup::_timeRemainingChanged);
 }
@@ -98,7 +106,7 @@ void BatteryFactGroup::_handleHighLatency2(Vehicle* /*vehicle*/, const mavlink_m
     _setTelemetryAvailable(true);
 }
 
-void BatteryFactGroup::_handleBatteryStatus(Vehicle* /*vehicle*/, const mavlink_message_t& message)
+void BatteryFactGroup::_handleBatteryStatus(Vehicle* vehicle, const mavlink_message_t& message)
 {
     mavlink_battery_status_t batteryStatus{};
     mavlink_msg_battery_status_decode(&message, &batteryStatus);
@@ -143,8 +151,56 @@ void BatteryFactGroup::_handleBatteryStatus(Vehicle* /*vehicle*/, const mavlink_
     timeRemaining()->setRawValue((batteryStatus.time_remaining == 0) ? qQNaN() : batteryStatus.time_remaining);
     chargeState()->setRawValue(batteryStatus.charge_state);
     instantPower()->setRawValue(totalVoltage * current()->rawValue().toDouble());
+    _updateFlightLeft(vehicle);
 
     _setTelemetryAvailable(true);
+}
+
+void BatteryFactGroup::_updateFlightLeft(Vehicle* vehicle)
+{
+    static constexpr double kEmptyPercent = 30;    // counts as empty
+    static constexpr double kReservePercent = 10;  // the reserve ends here
+    static constexpr qint64 kWindowMs = 120 * 1000;
+    static constexpr qint64 kMinimumMs = 20 * 1000;
+
+    const double used = mahConsumed()->rawValue().toDouble();
+    const double percent = percentRemaining()->rawValue().toDouble();
+    double left = qQNaN();
+    double reserve = qQNaN();
+
+    if (!vehicle || !vehicle->armed() || qIsNaN(used) || qIsNaN(percent)) {
+        _useHistory.clear();
+    } else {
+        if (_useHistory.isEmpty()) {
+            _useClock.start();
+        } else if (used < _useHistory.last().second) {
+            _useHistory.clear();
+            _useClock.start();
+        }
+        const qint64 now = _useClock.elapsed();
+        _useHistory.append({now, used});
+        while (now - _useHistory.first().first > kWindowMs) {
+            _useHistory.removeFirst();
+        }
+
+        const quint32 battery = id()->rawValue().toUInt();
+        const QString capacityName = (battery == 0) ? QStringLiteral("BATT_CAPACITY") : QStringLiteral("BATT%1_CAPACITY").arg(battery + 1);
+        ParameterManager* const parameters = vehicle->parameterManager();
+        const double capacity =
+            parameters->parameterExists(ParameterManager::defaultComponentId, capacityName) ? parameters->getParameter(ParameterManager::defaultComponentId, capacityName)->rawValue().toDouble() : 0;
+        const qint64 span = now - _useHistory.first().first;
+        const double mahPerMinute = (span > 0) ? (used - _useHistory.first().second) / (span / 60000.0) : 0;
+
+        if ((span >= kMinimumMs) && (capacity > 0) && (mahPerMinute > 0)) {
+            const double minutesPerPercent = capacity / 100 / mahPerMinute;
+            // Rounded down, so it never promises more than there is
+            left = std::floor(qMax(0.0, percent - kEmptyPercent) * minutesPerPercent);
+            reserve = std::floor(qMax(0.0, qMin(percent, kEmptyPercent) - kReservePercent) * minutesPerPercent);
+        }
+    }
+
+    flightLeft()->setRawValue(left);
+    flightReserve()->setRawValue(reserve);
 }
 
 void BatteryFactGroup::_timeRemainingChanged(const QVariant& value)

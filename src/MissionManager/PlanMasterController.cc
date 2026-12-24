@@ -1,5 +1,8 @@
 #include "PlanMasterController.h"
 
+#include <QtCore/QDateTime>
+#include <QtCore/QDir>
+#include <QtCore/QSaveFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QScopedValueRollback>
@@ -98,6 +101,9 @@ void PlanMasterController::_commonInit(void)
     connect(
         this, &PlanMasterController::syncInProgressChanged, this, [this]() { _initialPlanRequestCompleteChanged(_managerVehicle->initialPlanRequestComplete()); },
         Qt::QueuedConnection);
+
+    _autoSaveTimer.setInterval(1000);
+    connect(&_autoSaveTimer, &QTimer::timeout, this, &PlanMasterController::autoSave);
 
     // Offline vehicle can change firmware/vehicle type
     connect(_controllerVehicle, &Vehicle::vehicleTypeChanged, this, &PlanMasterController::_updatePlanCreatorsList);
@@ -431,6 +437,9 @@ void PlanMasterController::loadFromFile(const QString& filename)
         _currentPlanFile = QString::asprintf("%s/%s.%s", fileInfo.path().toLocal8Bit().data(), fileInfo.completeBaseName().toLocal8Bit().data(), AppSettings::planFileExtension);
         emit currentPlanFileChanged();
         _setDirtyStates(_missionController.homePositionChangedOnFileLoad() && !isEmpty(), true /* dirtyForUpload */);
+        // Opening a plan is not an edit
+        _autoSaveFailed = false;
+        _autoSaveIgnored = _dirtyForSave ? saveToJson().toJson() : QByteArray();
     } else {
         _clearCurrentPlanFile();
     }
@@ -519,7 +528,8 @@ bool PlanMasterController::saveToFile(const QString& filename)
         planFilename += QString(".%1").arg(fileExtension());
     }
 
-    QFile file(planFilename);
+    // Replaces the old file only once the new one is complete
+    QSaveFile file(planFilename);
 
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         QGC::showAppMessage(tr("Plan save error %1 : %2").arg(filename).arg(file.errorString()));
@@ -527,7 +537,7 @@ bool PlanMasterController::saveToFile(const QString& filename)
     } else {
         const QByteArray saveBytes = saveToJson().toJson();
         const qint64 bytesWritten = file.write(saveBytes);
-        if (bytesWritten != saveBytes.size()) {
+        if (bytesWritten != saveBytes.size() || !file.commit()) {
             QGC::showAppMessage(tr("Plan save error %1 : %2").arg(filename).arg(file.errorString()));
             return false;
         }
@@ -542,6 +552,60 @@ bool PlanMasterController::saveToFile(const QString& filename)
     }
 
     return true;
+}
+
+void PlanMasterController::setAutoSaveActive(bool active)
+{
+    if (active == autoSaveActive()) {
+        return;
+    }
+    if (active) {
+        // Changes from while the plan could not be edited come from the vehicle, for example its home position
+        if (!_autoSaveFailed) {
+            _autoSaveIgnored = hasUnsavedChanges() ? saveToJson().toJson() : QByteArray();
+        }
+        _autoSaveTimer.start();
+    } else {
+        _autoSaveFailed = !autoSave();
+        _autoSaveTimer.stop();
+    }
+    emit autoSaveActiveChanged();
+}
+
+bool PlanMasterController::autoSave()
+{
+    if (_flyView || (!autoSaveActive() && !_autoSaveFailed)) {
+        return true;
+    }
+    if (!hasUnsavedChanges()) {
+        _autoSaveIgnored.clear();
+        _autoSaveFailed = false;
+        return true;
+    }
+    if (_currentPlanFile.isEmpty() && isEmpty()) {
+        return true;
+    }
+    if (syncInProgress() || readyForSaveState() != VisualMissionItem::ReadyForSave) {
+        return false;
+    }
+    const QByteArray contents = saveToJson().toJson();
+    if (contents == _autoSaveIgnored) {
+        return !_autoSaveFailed;
+    }
+
+    QString filename = _currentPlanFile;
+    if (filename.isEmpty()) {
+        const QDir dir(SettingsManager::instance()->appSettings()->missionSavePath());
+        const QString name = tr("Plan %1").arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH.mm")));
+        filename = dir.filePath(QStringLiteral("%1.%2").arg(name, fileExtension()));
+        for (int i = 2; QFile::exists(filename); i++) {
+            filename = dir.filePath(QStringLiteral("%1 (%2).%3").arg(name).arg(i).arg(fileExtension()));
+        }
+    }
+    _autoSaveFailed = !saveToFile(filename);
+    // The error was shown: try again after the next edit, not every second
+    _autoSaveIgnored = _autoSaveFailed ? contents : QByteArray();
+    return !_autoSaveFailed;
 }
 
 void PlanMasterController::saveToKml(const QString& filename)
